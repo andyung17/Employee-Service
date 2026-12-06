@@ -1,115 +1,70 @@
-# Deployment for Makeline Service
+# Deployment for Employee Service (renamed store-admin)
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: makeline-service
+  name: employee-service
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: makeline-service
+      app: employee-service
   template:
     metadata:
       labels:
-        app: makeline-service
+        app: employee-service
     spec:
       nodeSelector:
         "kubernetes.io/os": linux
       containers:
-        - name: makeline-service
-          image: andyung123456789/makeline-service:finalproject
+        - name: employee-service
+          image: andyung123456789/employee-service:finalproject
           imagePullPolicy: Always
           ports:
-            - containerPort: 3001
+            - containerPort: 8081
+              name: employee-ui
           env:
-            - name: ORDER_QUEUE_URI
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: SB_URI
-            - name: ORDER_QUEUE_USERNAME
-              value: "listener"
-            - name: ORDER_QUEUE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: azure-secrets
-                  key: SB_LISTENER_KEY
-            - name: ORDER_QUEUE_NAME
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: ORDER_QUEUE_NAME
-            - name: ORDER_DB_API
-              value: "mongodb"
-            - name: ORDER_DB_URI
-              valueFrom:
-                secretKeyRef:
-                  name: azure-secrets
-                  key: COSMOS_CONN_STRING
-            - name: ORDER_DB_NAME
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: ORDER_DB_NAME
-            - name: ORDER_DB_COLLECTION_NAME
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: ORDER_DB_COLLECTION_NAME
-            # Analytics events -> Event Hubs (optional: the service runs without them)
-            - name: EH_HOST
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: EH_HOST
-            - name: EH_NAME
-              valueFrom:
-                configMapKeyRef:
-                  name: app-config
-                  key: EH_NAME
-            - name: EH_SENDER_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: azure-secrets
-                  key: EH_SENDER_KEY
+            - name: VUE_APP_PRODUCT_SERVICE_URL
+              value: "http://product-service:3002/"
+            - name: VUE_APP_MAKELINE_SERVICE_URL
+              value: "http://makeline-service:3001/"
           resources:
             requests:
-              cpu: 20m
-              memory: 32Mi
+              cpu: 1m
+              memory: 200Mi
             limits:
-              cpu: 200m
-              memory: 128Mi
+              cpu: 1000m
+              memory: 512Mi
           startupProbe:
             httpGet:
               path: /health
-              port: 3001
-            failureThreshold: 10
+              port: 8081
+            failureThreshold: 3
+            initialDelaySeconds: 5
             periodSeconds: 5
           readinessProbe:
             httpGet:
               path: /health
-              port: 3001
+              port: 8081
             failureThreshold: 3
             initialDelaySeconds: 3
             periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /health
-              port: 3001
+              port: 8081
             failureThreshold: 5
             initialDelaySeconds: 3
             periodSeconds: 3
 ---
-# Service for Makeline Service
+# Service for Employee Service (public)
 apiVersion: v1
 kind: Service
 metadata:
-  name: makeline-service
+  name: employee-service
 spec:
-  type: ClusterIP
   ports:
-    - name: http
-      port: 3001
-      targetPort: 3001
+    - port: 80
+      targetPort: 8081
   selector:
-    app: makeline-service
+    app: employee-service
+  type: LoadBalancer
